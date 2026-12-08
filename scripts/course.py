@@ -6,15 +6,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import time
-from urllib.error import URLError
-from urllib.request import Request, urlopen
-
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
 
 # Keep the logical path on Windows. Resolving a junction can reintroduce a
 # non-ASCII profile path that breaks Gradle worker classpaths.
@@ -64,7 +63,8 @@ def lint_java() -> None:
 
 def lint_python() -> None:
     python = python_command()
-    run([python, "-m", "ruff", "check", "app", "tests"], cwd=PRICING_SERVICE)
+    targets = ["app", "tests", "../../scripts/course.py", "../../tests/integration"]
+    run([python, "-m", "ruff", "check", *targets], cwd=PRICING_SERVICE)
     run(
         [python, "-m", "ruff", "format", "--check", "app", "tests"],
         cwd=PRICING_SERVICE,
@@ -90,7 +90,9 @@ def supply_chain_policy() -> None:
             reference = stripped.removeprefix("uses:").split("#", maxsplit=1)[0].strip()
             if reference.startswith("./"):
                 continue
-            if "@" not in reference or not ACTION_SHA.fullmatch(reference.rsplit("@", 1)[1]):
+            if "@" not in reference or not ACTION_SHA.fullmatch(
+                reference.rsplit("@", 1)[1]
+            ):
                 errors.append(
                     f"{workflow.relative_to(ROOT)}:{line_number}: action not pinned to a SHA"
                 )
@@ -99,9 +101,12 @@ def supply_chain_policy() -> None:
         for line_number, line in enumerate(
             dockerfile.read_text(encoding="utf-8").splitlines(), start=1
         ):
-            if line.strip().upper().startswith("FROM ") and not IMAGE_DIGEST.search(line):
+            if line.strip().upper().startswith("FROM ") and not IMAGE_DIGEST.search(
+                line
+            ):
                 errors.append(
-                    f"{dockerfile.relative_to(ROOT)}:{line_number}: base image not pinned to a digest"
+                    f"{dockerfile.relative_to(ROOT)}:{line_number}: "
+                    "base image not pinned to a digest"
                 )
 
     if errors:
@@ -117,7 +122,7 @@ def verify() -> None:
 
 def compose_up() -> None:
     require_command("docker")
-    run(["docker", "compose", "up", "--build", "--detach"])
+    run(["docker", "compose", "up", "--build", "--detach", "--wait"])
 
 
 def compose_down() -> None:
@@ -146,17 +151,43 @@ def smoke() -> None:
     wait_for("http://localhost:8080/health")
     wait_for("http://localhost:8080/cars")
     wait_for("http://localhost:8000/health")
-    request = Request(
-        "http://localhost:8000/quotes",
-        data=json.dumps({"category": "standard", "days": 2}).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(request, timeout=3) as response:
+
+    with urlopen(
+        "http://localhost:8080/cars/ABC123/quote?days=3", timeout=5
+    ) as response:
         quote = json.load(response)
     if quote.get("total") != 120.0 or quote.get("currency") != "EUR":
-        raise RuntimeError(f"Unexpected pricing response: {quote}")
-    print("OK pricing quote")
+        raise RuntimeError(f"Unexpected inter-service response: {quote}")
+    print("OK Java to Python pricing call")
+
+
+def integration() -> None:
+    smoke()
+    run([sys.executable, "tests/integration/test_inter_service.py"])
+
+
+def degraded() -> None:
+    try:
+        urlopen("http://localhost:8080/cars/ABC123/quote?days=3", timeout=8)
+    except HTTPError as error:
+        if error.code == 503:
+            print("OK pricing failure mapped to HTTP 503")
+            return
+        raise RuntimeError(f"Expected HTTP 503, received HTTP {error.code}") from error
+    except URLError as error:
+        raise RuntimeError(f"Car rental service unavailable: {error}") from error
+    raise RuntimeError("Expected HTTP 503 while pricing-service is stopped")
+
+
+def compose_test() -> None:
+    require_command("docker")
+    try:
+        compose_up()
+        integration()
+        run(["docker", "compose", "stop", "pricing-service"])
+        degraded()
+    finally:
+        compose_down()
 
 
 def require_command(command: str) -> None:
@@ -199,6 +230,9 @@ def main() -> int:
             "verify",
             "compose-up",
             "compose-down",
+            "compose-test",
+            "degraded",
+            "integration",
             "smoke",
         ],
     )
@@ -216,6 +250,9 @@ def main() -> int:
         "verify": verify,
         "compose-up": compose_up,
         "compose-down": compose_down,
+        "compose-test": compose_test,
+        "degraded": degraded,
+        "integration": integration,
         "smoke": smoke,
     }
 
