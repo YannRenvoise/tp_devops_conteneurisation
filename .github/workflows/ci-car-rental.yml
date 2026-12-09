@@ -19,7 +19,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}/car-rental-service
+  IMAGE_NAME: yannrenvoise/${{ github.event.repository.name }}/car-rental-service
 
 jobs:
   test:
