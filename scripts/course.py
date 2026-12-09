@@ -42,12 +42,15 @@ def test_java() -> None:
     run([*gradle_command(), "clean", "test"], cwd=CAR_SERVICE)
 
 
-def test_python() -> None:
+def python_command() -> str:
     venv_python = PRICING_SERVICE / ".venv" / (
         "Scripts/python.exe" if os.name == "nt" else "bin/python"
     )
-    python = venv_python if venv_python.exists() else Path(sys.executable)
-    run([str(python), "-m", "pytest"], cwd=PRICING_SERVICE)
+    return str(venv_python if venv_python.exists() else Path(sys.executable))
+
+
+def test_python() -> None:
+    run([python_command(), "-m", "pytest"], cwd=PRICING_SERVICE)
 
 
 def test() -> None:
@@ -60,9 +63,10 @@ def lint_java() -> None:
 
 
 def lint_python() -> None:
-    run([sys.executable, "-m", "ruff", "check", "app", "tests"], cwd=PRICING_SERVICE)
+    python = python_command()
+    run([python, "-m", "ruff", "check", "app", "tests"], cwd=PRICING_SERVICE)
     run(
-        [sys.executable, "-m", "ruff", "format", "--check", "app", "tests"],
+        [python, "-m", "ruff", "format", "--check", "app", "tests"],
         cwd=PRICING_SERVICE,
     )
 
