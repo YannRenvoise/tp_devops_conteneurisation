@@ -19,7 +19,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}/pricing-service
+  IMAGE_NAME: yannrenvoise/${{ github.event.repository.name }}/pricing-service
 
 jobs:
   test:
