@@ -1,19 +1,18 @@
-# Rental DevOps — checkpoint 02
+# Rental DevOps — checkpoint 03
 
 Ce monorepo est le socle d'une formation DevOps pratique destinée à des
-étudiants de master. Le checkpoint 02 sécurise la chaîne de production des
-images : références immuables, nomenclatures logicielles, signatures sans clé
-et attestations de provenance.
+étudiants de master. Le checkpoint 03 conserve les garanties de supply chain et
+ajoute une communication HTTP vérifiée entre les services Java et Python.
 
 ## Architecture actuelle
 
 | Service | Technologie | Port | Responsabilité |
 |---|---|---:|---|
-| `car-rental-service` | Java 17, Spring Boot, Gradle | 8080 | Gestion en mémoire des voitures et locations |
-| `pricing-service` | Python 3.12, FastAPI | 8000 | Calcul autonome des tarifs |
+| `car-rental-service` | Java 17, Spring Boot, Gradle | 8080 | Gestion en mémoire et agrégation des devis |
+| `pricing-service` | Python 3.12, FastAPI | 8000 | Calcul des tarifs appelé par le service Java |
 
-Les deux services partagent un réseau Docker. Ils ne communiquent pas encore
-entre eux.
+Les deux services partagent un réseau Docker. Le service Java résout
+`pricing-service` par le DNS Compose et lui demande les devis.
 
 ## Prérequis
 
@@ -70,12 +69,13 @@ Pour diagnostiquer une étape séparément, utiliser `test`, `lint`,
 
 ## Intégration continue
 
-Chaque pull request vers `main` déclenche huit contrôles lisibles :
+Chaque pull request vers `main` déclenche neuf contrôles lisibles :
 
 - tests, qualité et construction de l'image pour le service Java ;
 - tests, qualité et construction de l'image pour le service Python ;
-- détection de secrets sur l'historique Git.
-- revue des dépendances ajoutées ou mises à jour.
+- détection de secrets sur l'historique Git ;
+- revue des dépendances ajoutées ou mises à jour ;
+- intégration des deux services dans Docker Compose.
 
 Les rapports de tests et de qualité sont conservés sept jours comme artefacts
 GitHub Actions. Sur `main`, chaque image est publiée par digest dans GHCR, signée
@@ -87,7 +87,7 @@ terminer.
 
 ```bash
 python scripts/course.py compose-up
-python scripts/course.py smoke
+python scripts/course.py integration
 ```
 
 Endpoints utiles :
@@ -95,6 +95,7 @@ Endpoints utiles :
 ```text
 GET  http://localhost:8080/health
 GET  http://localhost:8080/cars
+GET  http://localhost:8080/cars/ABC123/quote?days=3
 GET  http://localhost:8000/health
 POST http://localhost:8000/quotes
 GET  http://localhost:8000/docs
@@ -115,27 +116,33 @@ course/               Présentation Quarto et travaux pratiques
 docs/                 État de référence et checkpoints
 infra/                Future infrastructure de test
 scripts/              Commandes portables du cours
-tests/                Futures suites de tests système
+tests/                Tests d'intégration du graphe de services
 .github/workflows/     Pipelines CI par service et sécurité du dépôt
+```
+
+Test complet, y compris l'arrêt volontaire du service Python :
+
+```bash
+python scripts/course.py compose-test
 ```
 
 ## Limites intentionnelles du checkpoint
 
 - stockage Java uniquement en mémoire ;
-- aucune communication entre les services ;
 - aucune base PostgreSQL ni migration ;
-- aucun test de contrat ou test E2E ;
+- aucun volume applicatif ;
 - aucun manifeste Kubernetes ou cluster Kind ;
 - dépendances transitives applicatives non verrouillées par hash ;
 - aucune vérification de signature à l'admission Kubernetes.
 
-Voir [la fiche du checkpoint](docs/CHECKPOINT-02.md), le
-[support de cours](course/slides/02-supply-chain.qmd) et le
-[TP 02](course/labs/tp02.qmd).
+Voir [la fiche du checkpoint](docs/CHECKPOINT-03.md), le
+[support de cours](course/slides/03-inter-services.qmd) et le
+[TP 03](course/labs/tp03.qmd).
 
 Le point de départ étudiant reste disponible sous le tag
 `checkpoint/00-starter`. Les deux premières étapes validées sont publiées sous
-`checkpoint/01-ci` et `checkpoint/02-supply-chain`.
+`checkpoint/01-ci` et `checkpoint/02-supply-chain`. Le tag
+`checkpoint/03-inter-services` sera créé après validation de ce checkpoint.
 
 L'état historique antérieur à la refonte reste disponible sous le tag
 `legacy/v1-microservices`.

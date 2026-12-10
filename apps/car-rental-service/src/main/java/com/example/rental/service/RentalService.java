@@ -15,9 +15,9 @@ public class RentalService {
 
     public RentalService() {
         // Initialize with some sample cars
-        cars.add(new Car("ABC123", "Toyota"));
-        cars.add(new Car("XYZ789", "Honda"));
-        cars.add(new Car("DEF456", "BMW"));
+        cars.add(new Car("ABC123", "Toyota", "economy"));
+        cars.add(new Car("XYZ789", "Honda", "standard"));
+        cars.add(new Car("DEF456", "BMW", "premium"));
     }
 
     public List<Car> getAllCars() {
