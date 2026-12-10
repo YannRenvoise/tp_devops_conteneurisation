@@ -19,6 +19,7 @@ class InterServiceTest(unittest.TestCase):
         self.assertEqual(200, response.status)
         self.assertEqual("economy", payload["category"])
         self.assertEqual(3, payload["days"])
+        self.assertEqual(40.0, payload["daily_rate"])
         self.assertEqual(120.0, payload["total"])
         self.assertEqual("EUR", payload["currency"])
 

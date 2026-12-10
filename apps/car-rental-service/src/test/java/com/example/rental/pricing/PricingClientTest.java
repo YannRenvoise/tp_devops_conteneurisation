@@ -48,6 +48,7 @@ class PricingClientTest {
 
         Quote quote = client.createQuote("economy", 3);
 
+        assertEquals(40.0, quote.dailyRate());
         assertEquals(120.0, quote.total());
         assertEquals("EUR", quote.currency());
         server.verify();
